@@ -24,6 +24,7 @@ namespace OrthoLink
 
         private PowerPoint.Application _app;
         private ConnectorService _svc;
+        private PdfExporter _pdf;
         private Office.IRibbonUI _ribbon;
         private int _busy;                   // > 0 while one of our own operations runs; follow checks wait for it
         private DateTime _lastCheckError = DateTime.MinValue;
@@ -55,6 +56,7 @@ namespace OrthoLink
                 _app = (PowerPoint.Application)application;
                 Settings.Load();
                 _svc = new ConnectorService(_app);
+                _pdf = new PdfExporter(_app);
                 try { ((Office.COMAddIn)addInInst).Object = this; } catch (Exception ex) { Log.Error("expose Object", ex); }
                 Log.Write("OnConnection ok, mode=" + connectMode + ", version " + VersionString);
                 if (connectMode != ext_ConnectMode.ext_cm_Startup) StartWatching();
@@ -150,6 +152,47 @@ namespace OrthoLink
                 var slide = CurrentSlide();
                 if (slide != null) _svc.UpdateAll(slide, false);
             });
+        }
+
+        public void OnExportPdf(Office.IRibbonControl control)
+        {
+            Guard("OnExportPdf", () =>
+            {
+                var slide = CurrentSlide();
+                if (slide == null) { Info("请先切换到普通视图，打开要导出的那一页。"); return; }
+                if (slide.Shapes.Count == 0) { Info("这一页上还没有图形。"); return; }
+                var ids = SelectedIds();
+                string path = AskPdfPath(slide, ids.Count);
+                if (path == null) return;
+                Cursor.Current = Cursors.WaitCursor;
+                System.Drawing.SizeF size;
+                try { size = _pdf.Export(slide, ids, path); }
+                finally { Cursor.Current = Cursors.Default; }
+                string cm = (size.Width / 72 * 2.54).ToString("0.0") + " × " + (size.Height / 72 * 2.54).ToString("0.0") + " 厘米";
+                if (MessageBox.Show("已导出，大小 " + cm + "：\n" + path + "\n\n现在打开看看吗？", "OrthoLink",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                    System.Diagnostics.Process.Start(path);
+            });
+        }
+
+        /// <summary>Lets the user pick the file, starting next to the deck; null when cancelled.</summary>
+        private static string AskPdfPath(PowerPoint.Slide slide, int selected)
+        {
+            var deck = (PowerPoint.Presentation)slide.Parent;
+            string folder = deck.Path, name = deck.Name;
+            if (folder != "") name = Path.GetFileNameWithoutExtension(name);
+            else name = string.Join("_", name.Split(Path.GetInvalidFileNameChars()));   // a new deck is named after its title
+            using (var d = new SaveFileDialog())
+            {
+                d.Title = selected > 0 ? "导出选中的 " + selected + " 个图形" : "导出第 " + slide.SlideIndex + " 页的全部图形";
+                d.Filter = "PDF 文件 (*.pdf)|*.pdf";
+                d.DefaultExt = "pdf";
+                d.FileName = name + "-第" + slide.SlideIndex + "页.pdf";
+                // never saved, or saved to a web address (OneDrive): start in Documents
+                d.InitialDirectory = folder != "" && Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                d.RestoreDirectory = true;
+                return d.ShowDialog() == DialogResult.OK ? d.FileName : null;
+            }
         }
 
         public void OnAutoFollow(Office.IRibbonControl control, bool pressed) { Settings.AutoFollow = pressed; Settings.Save(); }
@@ -379,6 +422,17 @@ namespace OrthoLink
             return Busy(() => (object)_svc.SetSide(SlideOf(c), c, source, s));
         }
 
+        /// <summary>What the export button does, without its dialogs. Returns "width x height" of the page in pt.</summary>
+        public string ExportPdf(string path)
+        {
+            return Busy(() =>
+            {
+                var size = _pdf.Export(CurrentSlide(), SelectedIds(), path);
+                return size.Width.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " x " +
+                       size.Height.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            });
+        }
+
         public int UpdateSlide(object slide, bool resetMiddle) { return Busy(() => _svc.UpdateAll((PowerPoint.Slide)slide, resetMiddle)); }
         public int FollowSlide(object slide) { return Busy(() => _svc.Follow((PowerPoint.Slide)slide)); }
         public bool AutoFollow { get { return Settings.AutoFollow; } set { Settings.AutoFollow = value; } }
@@ -484,6 +538,16 @@ namespace OrthoLink
         }
 
         private static PowerPoint.Slide SlideOf(PowerPoint.Shape s) { return (PowerPoint.Slide)s.Parent; }
+
+        /// <summary>Ids of the selected shapes. Empty when nothing is selected or only text is being edited.</summary>
+        private List<int> SelectedIds()
+        {
+            var list = new List<int>();
+            var sel = _app.ActiveWindow.Selection;
+            if (sel.Type != PowerPoint.PpSelectionType.ppSelectionShapes) return list;
+            foreach (PowerPoint.Shape s in sel.ShapeRange) list.Add(s.Id);   // for a shape inside a group this is the group
+            return list;
+        }
 
         private List<PowerPoint.Shape> SelectedPolygons()
         {

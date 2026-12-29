@@ -109,6 +109,12 @@
             </comboBox>
           </box>
         </group>
+        <group id="olGroupExport" label="导出">
+          <button id="olExportPdf" label="导出 PDF" size="large" imageMso="FileSaveAsPdfOrXps"
+                  onAction="OnExportPdf"
+                  screentip="导出没有白边的 PDF"
+                  supertip="选中图形时只导出选中的，什么都没选时导出当前页的全部图形。页面大小正好等于图的大小，内容是矢量的，不带幻灯片背景。不会改动当前文件。"/>
+        </group>
       </tab>
     </tabs>
   </ribbon>
