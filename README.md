@@ -56,7 +56,7 @@ PowerPoint 自带的肘形连接线只有尖角，不能设圆角半径，端点
 ## 使用
 
 <p align="center">
-  <img src="docs/ribbon.png" width="760" alt="OrthoLink 功能区">
+  <img src="docs/ribbon.png" width="900" alt="OrthoLink 功能区">
 </p>
 
 | 控件 | 作用 |
