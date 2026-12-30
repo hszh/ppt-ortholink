@@ -32,7 +32,7 @@ if not errorlevel 1 (
 )
 "%CSC%" -nologo -target:library -platform:anycpu -optimize+ -debug:pdbonly -unsafe ^
   -out:build\OrthoLink.AddIn.dll ^
-  -r:"%FX%\System.Windows.Forms.dll" -r:"%FX%\System.Drawing.dll" ^
+  -r:"%FX%\System.Windows.Forms.dll" -r:"%FX%\System.Drawing.dll" -r:"%FX%\System.IO.Compression.dll" ^
   -link:"%PIA%" -link:"%OFFICE%" -link:"%EXT%" -link:"%STDOLE%" ^
   -resource:src\OrthoLink.AddIn\Ribbon.xml,OrthoLink.Ribbon.xml ^
   -resource:assets\icon-32.png,OrthoLink.icon32.png ^

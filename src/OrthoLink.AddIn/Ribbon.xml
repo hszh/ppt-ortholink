@@ -114,6 +114,15 @@
                   onAction="OnExportPdf"
                   screentip="导出没有白边的 PDF"
                   supertip="选中图形时只导出选中的，什么都没选时导出当前页的全部图形。页面大小正好等于图的大小，内容是矢量的，不带幻灯片背景。不会改动当前文件。"/>
+          <box id="olBoxExport" boxStyle="vertical">
+            <labelControl id="olPictureDpiLabel" label="图片清晰度"/>
+            <comboBox id="olPictureDpi" label="图片清晰度" showLabel="false" sizeString="9999 dpi" getText="GetPictureDpiText" onChange="OnPictureDpiChange"
+                      screentip="导出的 PDF 里图片最高多清晰" supertip="“原图”保留图片原来的清晰度。需要控制文件大小时，选一个上限，也可以直接输入 72–2400 的数字，单位 dpi；超过上限的图片会缩小并压缩。文字和线条始终是矢量的，不受影响。">
+              <item id="olPD0" label="原图"/>
+              <item id="olPD600" label="600 dpi"/>
+              <item id="olPD300" label="300 dpi"/>
+            </comboBox>
+          </box>
         </group>
       </tab>
     </tabs>

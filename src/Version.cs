@@ -9,7 +9,7 @@ namespace OrthoLink
 {
     internal static class Ver
     {
-        public const string Display = "1.4.0";
-        public const string Assembly = "1.4.0.0";
+        public const string Display = "1.4.1";
+        public const string Assembly = "1.4.1.0";
     }
 }

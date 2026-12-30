@@ -15,6 +15,7 @@ namespace OrthoLink
         public static bool ArrowEnd = true;
         public static bool ArrowStart = false;
         public static bool AutoFollow = true;
+        public static float PictureDpi = 0f;     // upper limit for pictures in exported PDFs, 0 = keep the original
 
         public static void Load()
         {
@@ -28,6 +29,7 @@ namespace OrthoLink
                     ArrowEnd = ReadBool(k, "ArrowEnd", ArrowEnd);
                     ArrowStart = ReadBool(k, "ArrowStart", ArrowStart);
                     AutoFollow = ReadBool(k, "AutoFollow", AutoFollow);
+                    PictureDpi = ReadFloat(k, "PictureDpi", PictureDpi);
                 }
             }
             catch (Exception ex) { Log.Error("Settings.Load", ex); }
@@ -44,6 +46,7 @@ namespace OrthoLink
                     k.SetValue("ArrowEnd", ArrowEnd ? 1 : 0, RegistryValueKind.DWord);
                     k.SetValue("ArrowStart", ArrowStart ? 1 : 0, RegistryValueKind.DWord);
                     k.SetValue("AutoFollow", AutoFollow ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("PictureDpi", PictureDpi.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 }
             }
             catch (Exception ex) { Log.Error("Settings.Save", ex); }

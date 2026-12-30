@@ -165,12 +165,15 @@ namespace OrthoLink
                 string path = AskPdfPath(slide, ids.Count);
                 if (path == null) return;
                 Cursor.Current = Cursors.WaitCursor;
-                System.Drawing.SizeF size;
-                try { size = _pdf.Export(slide, ids, path); }
+                PdfExporter.Result r;
+                try { r = _pdf.Export(slide, ids, path, Settings.PictureDpi); }
                 finally { Cursor.Current = Cursors.Default; }
+                var size = r.Size;
+                string note = r.Reduced > 0 ? "\n\n注意：有 " + r.Reduced + " 张图片没能达到" + (Settings.PictureDpi > 0 ? "所选的" : "原图的") + "清晰度，可能是在 PowerPoint 里加过特殊效果。" : "";
                 string cm = (size.Width / 72 * 2.54).ToString("0.0") + " × " + (size.Height / 72 * 2.54).ToString("0.0") + " 厘米";
-                if (MessageBox.Show("已导出，大小 " + cm + "：\n" + path + "\n\n现在打开看看吗？", "OrthoLink",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                string mb = r.Bytes >= 1024 * 1024 ? (r.Bytes / 1048576.0).ToString("0.0") + " MB" : Math.Max(1, r.Bytes / 1024) + " KB";
+                if (MessageBox.Show("已导出，大小 " + cm + "，文件 " + mb + "：\n" + path + note + "\n\n现在打开看看吗？", "OrthoLink",
+                        MessageBoxButtons.YesNo, r.Reduced > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
                     System.Diagnostics.Process.Start(path);
             });
         }
@@ -263,6 +266,29 @@ namespace OrthoLink
             if (!float.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) || !PolygonGeometry.Finite(v)) return null;
             if (v < 0) v = 0; if (v > 200) v = 200;
             return v;
+        }
+
+        public void OnPictureDpiChange(Office.IRibbonControl control, string text)
+        {
+            Guard("OnPictureDpiChange", () =>
+            {
+                float? d = ParseDpi(text);
+                if (d == null) Info("图片清晰度请选“原图”，或输入 72–2400 的数字，单位 dpi。");
+                else { Settings.PictureDpi = d.Value; Settings.Save(); }
+                if (_ribbon != null) _ribbon.InvalidateControl("olPictureDpi");
+            });
+        }
+
+        public string GetPictureDpiText(Office.IRibbonControl control) { return Settings.PictureDpi > 0 ? Settings.PictureDpi.ToString("0") + " dpi" : "原图"; }
+
+        /// <summary>Accepts "原图" (0), "300", "300 dpi"; null for anything else.</summary>
+        public static float? ParseDpi(string text)
+        {
+            string t = (text ?? "").Trim().ToLowerInvariant().Replace("dpi", "").Trim();
+            if (t == "原图" || t == "0") return 0f;
+            float v;
+            if (!float.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) || !(v >= 72 && v <= 2400)) return null;
+            return (float)Math.Round(v);
         }
 
         private static string RadiusText(float r)
@@ -422,14 +448,17 @@ namespace OrthoLink
             return Busy(() => (object)_svc.SetSide(SlideOf(c), c, source, s));
         }
 
-        /// <summary>What the export button does, without its dialogs. Returns "width x height" of the page in pt.</summary>
+        /// <summary>What the export button does, without its dialogs. Returns "width x height" of the page in pt,
+        /// followed by ", n reduced" when n pictures could not be kept at full sharpness.</summary>
         public string ExportPdf(string path)
         {
             return Busy(() =>
             {
-                var size = _pdf.Export(CurrentSlide(), SelectedIds(), path);
+                var r = _pdf.Export(CurrentSlide(), SelectedIds(), path, Settings.PictureDpi);
+                var size = r.Size;
                 return size.Width.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " x " +
-                       size.Height.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                       size.Height.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
+                       (r.Reduced > 0 ? ", " + r.Reduced + " reduced" : "");
             });
         }
 
@@ -438,6 +467,7 @@ namespace OrthoLink
         public bool AutoFollow { get { return Settings.AutoFollow; } set { Settings.AutoFollow = value; } }
         public float RadiusPt { get { return Settings.RadiusPt; } set { Settings.RadiusPt = value; Settings.Save(); } }
         public float GapPt { get { return Settings.GapPt; } set { Settings.GapPt = value; Settings.Save(); } }
+        public float PictureDpi { get { return Settings.PictureDpi; } set { Settings.PictureDpi = value; Settings.Save(); } }
         public object SetConnectorGap(object connector, float gapPt) { var c = (PowerPoint.Shape)connector; return Busy(() => (object)_svc.SetGap(SlideOf(c), c, gapPt)); }
         public float ParseRadiusPt(string text) { var r = ParseRadius(text); return r.HasValue ? r.Value : -1f; }
         public bool ArrowEnd { get { return Settings.ArrowEnd; } set { Settings.ArrowEnd = value; } }
