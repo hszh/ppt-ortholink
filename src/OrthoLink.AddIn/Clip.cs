@@ -94,7 +94,10 @@ namespace OrthoLink
 
         private static void Open(int timeoutMs)
         {
-            if (_owner == null)
+            // A window goes away with the thread that made it, and calls from scripts come in on threads that end some time
+            // later. The dead window used to look like a clipboard in use, until PowerPoint was restarted.
+            uint process;
+            if (_owner == null || GetWindowThreadProcessId(_owner.Handle, out process) != GetCurrentThreadId())
             {
                 var w = new NativeWindow();
                 w.CreateHandle(new CreateParams { Caption = "OrthoLink clipboard", Parent = new IntPtr(-3) });   // message-only window
@@ -216,6 +219,7 @@ namespace OrthoLink
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint RegisterClipboardFormat(string name);
         [DllImport("user32.dll")] private static extern uint MsgWaitForMultipleObjects(uint count, IntPtr handles, bool waitAll, uint ms, uint wakeMask);
         [DllImport("user32.dll")] private static extern bool PeekMessage(out NativeMessage msg, IntPtr hwnd, uint min, uint max, uint remove);
+        [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalLock(IntPtr mem);
         [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalUnlock(IntPtr mem);
